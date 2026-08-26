@@ -52,6 +52,10 @@ Le service de synchronisation assemble l’export Word, la migration des annotat
 
 Une commande manuelle est disponible avec `wordpdfsync.cli sync`; elle retourne un résultat JSON et des codes distincts pour succès, avertissement, conflit et échec.
 
+## Scan et associations
+
+Le scanner récursif recense les documents d’un projet et propose les associations Word/PDF sans modifier les fichiers. Les doublons et associations incertaines sont explicitement marqués `Ambiguous`. Voir [le guide du scanner](docs/project-scanner.md).
+
 ## Utilisation du moteur
 
 Le CLI prend l’ancien PDF annoté et le nouveau PDF exporté depuis Word. Il écrit un nouveau PDF et un rapport séparé :
