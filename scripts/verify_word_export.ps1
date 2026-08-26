@@ -26,7 +26,7 @@ assert wait_for_stable_file is not None
 print("Word COM adapter import verified; live export requires Word Desktop.")
 '@
 
-& $python -c $code
+$code | & $python -
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Output 'Word export verification passed without starting Word or touching user documents.'

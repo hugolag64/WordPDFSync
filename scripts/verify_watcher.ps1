@@ -23,7 +23,7 @@ assert ConflictError is not None
 print("Watcher and conflict guard imports verified without starting Word.")
 '@
 
-& $python -c $code
+$code | & $python -
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Write-Output 'Watcher verification passed without touching user documents.'
