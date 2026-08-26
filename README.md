@@ -72,6 +72,10 @@ Le scanner récursif recense les documents d’un projet et propose les associat
 
 Une fenêtre PySide6 permet de choisir un projet, consulter les associations et déclencher une synchronisation sans bloquer l’interface. La zone de notification permet la pause/reprise et l’activation explicite du démarrage Windows ; la surveillance automatique détecte les sauvegardes Word après debounce. Voir [le guide de l’interface Windows](docs/windows-ui.md).
 
+## Build portable et installateur
+
+Le build PyInstaller et le modèle Inno Setup sont disponibles dans [la documentation de packaging](docs/packaging.md). Le build produit un dossier portable `dist\WordPdfSync` sans supprimer l’historique local lors d’une désinstallation.
+
 ## Utilisation du moteur
 
 Le CLI prend l’ancien PDF annoté et le nouveau PDF exporté depuis Word. Il écrit un nouveau PDF et un rapport séparé :
