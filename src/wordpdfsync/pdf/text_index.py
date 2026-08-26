@@ -46,7 +46,25 @@ class PdfTextIndexer:
         with pdfplumber.open(BytesIO(pdf_bytes)) as document:
             for page_number, page in enumerate(document.pages):
                 words = []
-                for fallback_word_number, word in enumerate(page.extract_words()):
+                raw_words = list(page.extract_words())
+                line_tops: list[float] = []
+                line_word_counts: dict[int, int] = {}
+                for fallback_word_number, word in enumerate(raw_words):
+                    top = float(word["top"])
+                    line_number = next(
+                        (
+                            index
+                            for index, known_top in enumerate(line_tops)
+                            if abs(known_top - top) <= 2.5
+                        ),
+                        None,
+                    )
+                    if line_number is None:
+                        line_number = len(line_tops)
+                        line_tops.append(top)
+                        line_word_counts[line_number] = 0
+                    word_number = line_word_counts[line_number]
+                    line_word_counts[line_number] += 1
                     words.append(
                         TextSpan(
                             page_number=page_number,
@@ -58,8 +76,8 @@ class PdfTextIndexer:
                                 y1=float(word["bottom"]),
                             ),
                             block_number=int(word.get("block_number", 0)),
-                            line_number=int(word.get("line_number", 0)),
-                            word_number=int(word.get("word_number", fallback_word_number)),
+                            line_number=int(word.get("line_number", line_number)),
+                            word_number=int(word.get("word_number", word_number)),
                         )
                     )
                 pages.append(

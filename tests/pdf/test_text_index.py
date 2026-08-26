@@ -31,3 +31,12 @@ def test_pdf_quad_coordinates_are_converted_to_top_origin():
     word = index[0].words[0]
     assert word.bbox.y0 < word.bbox.y1
     assert word.bbox.y0 > 0
+
+
+def test_index_assigns_distinct_line_numbers_for_multiline_text():
+    index = PdfTextIndexer().index(
+        build_text_pdf(["Traitement initial", "recommande en premiere intention"])
+    )
+
+    assert index[0].words[0].line_number == 0
+    assert index[0].words[-1].line_number == 1
