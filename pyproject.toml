@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=75,<81", "wheel>=0.45,<1"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wordpdfsync"
+version = "0.1.0"
+description = "Local Word to annotated PDF synchronization engine"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pypdf>=6.10,<7",
+    "pdfplumber>=0.11,<1",
+    "pikepdf>=10.12,<11",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8,<9",
+    "pytest-cov>=6,<7",
+    "reportlab>=4,<5",
+]
+
+[project.scripts]
+wordpdfsync = "wordpdfsync.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+wordpdfsync = ["py.typed"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+addopts = "-ra"
+
