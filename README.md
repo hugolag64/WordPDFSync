@@ -1,5 +1,60 @@
 # WordPdfSync
 
-Moteur local de migration des annotations PDF lors d’une nouvelle exportation depuis Word.
+WordPdfSync est un moteur local qui migre les annotations d’un PDF de révision vers une nouvelle exportation depuis Word. Il est conçu pour garder Word comme source éditable et le PDF comme document annotable vivant, sans upload ni analyse distante.
 
-La documentation complète de ce jalon sera complétée lorsque le moteur autonome et sa vérification seront terminés.
+## Jalon actuel : moteur de migration
+
+Ce premier jalon est indépendant de l’interface, du watcher et de l’automatisation Word. Il fournit :
+
+- extraction PDF et indexation des mots avec géométrie ;
+- matching exact, normalisé et fuzzy avec score explicable ;
+- migration des highlights, underline, strikeout et commentaires simples ;
+- rapport JSON avec états `Migrated`, `NeedsReview`, `Orphaned`, `Unsupported` et `Conflict` ;
+- validation du PDF après écriture ;
+- backup, hash SHA-256, remplacement atomique et rollback.
+
+## Installation de développement
+
+Sur Windows 10/11 x64 avec Python 3.11 ou plus récent :
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e '.[dev]'
+```
+
+Vérifier l’installation :
+
+```powershell
+pwsh -File scripts\verify_migration.ps1
+```
+
+## Utilisation du moteur
+
+Le CLI prend l’ancien PDF annoté et le nouveau PDF exporté depuis Word. Il écrit un nouveau PDF et un rapport séparé :
+
+```powershell
+.\.venv\Scripts\python.exe -m wordpdfsync.cli migrate old.pdf new.pdf `
+  --output migrated.pdf `
+  --report migration-report.json
+```
+
+Le code retour vaut `0` si la migration est complète, `2` si des annotations sont à vérifier, et `1` si le PDF est invalide ou si la migration échoue.
+
+## Sécurité des fichiers
+
+Le moteur pur travaille en mémoire. La couche transactionnelle vérifie le hash du PDF courant, crée un backup avant remplacement, refuse les changements externes et restaure la version précédente en cas d’échec. L’ancien PDF reste intact si le nouveau PDF est corrompu. There is no cloud upload.
+
+Le projet ne modifie jamais le document Word, ne lance aucune macro, ne supprime aucune annotation et n’effectue aucun cloud upload. Les temporaires applicatifs sont limités à `%LOCALAPPDATA%\\WordPdfSync\\temp`.
+
+## Limites connues
+
+Les documents scannés sans couche texte, annotations propriétaires, signatures, formulaires complexes, appearance streams Acrobat non copiables et contextes textuels ambigus peuvent être classés `NeedsReview`, `Orphaned` ou `Unsupported`. L’application conserve le backup et fournit une explication au lieu de déplacer une annotation silencieusement.
+
+La conservation exacte des appearance streams et des threads de commentaires doit encore être validée sur des PDF réels annotés dans Acrobat.
+
+## Documentation
+
+- [Spécification d’architecture](docs/superpowers/specs/2026-08-26-word-pdf-sync-design.md)
+- [Plan du moteur de migration](docs/superpowers/plans/2026-08-26-word-pdf-sync-migration-engine.md)
+- [Décision sur les bibliothèques PDF](docs/technical-decisions/pdf-library.md)
+- [Guide du moteur de migration](docs/migration-engine.md)
