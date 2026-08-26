@@ -8,7 +8,21 @@ if (-not (Test-Path $python) -or -not (Test-Path $pyinstaller)) {
 }
 Set-Location $root
 
-& $pyinstaller `
+$originalPath = $env:PATH
+$systemDirectory = [Environment]::SystemDirectory.TrimEnd('\')
+$cleanPath = @(
+    $env:PATH -split ';' |
+    Where-Object {
+        $entry = $_.Trim().TrimEnd('\')
+        $entry -and (
+            -not (Test-Path (Join-Path $entry 'icuuc.dll')) -or
+            $entry -ieq $systemDirectory
+        )
+    }
+) -join ';'
+$env:PATH = $cleanPath
+try {
+    & $pyinstaller `
     --noconfirm `
     --clean `
     --windowed `
@@ -18,6 +32,11 @@ Set-Location $root
     --collect-all PySide6 `
     --collect-all pikepdf `
     src\wordpdfsync\ui\qt_app.py
-if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $buildExitCode = $LASTEXITCODE
+}
+finally {
+    $env:PATH = $originalPath
+}
+if ($buildExitCode -ne 0) { exit $buildExitCode }
 
 Write-Output "Portable build created at $root\dist\WordPdfSync\WordPdfSync.exe"

@@ -9,6 +9,8 @@ def test_portable_build_targets_expected_windows_layout() -> None:
     assert "--windowed" in script
     assert "--onedir" in script
     assert "dist\\WordPdfSync\\WordPdfSync.exe" in script
+    assert "icuuc.dll" in script
+    assert "$originalPath" in script
 
 
 def test_installer_does_not_delete_user_data() -> None:

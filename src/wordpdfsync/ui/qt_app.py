@@ -38,10 +38,11 @@ def main() -> int:
             QVBoxLayout,
             QWidget,
         )
-    except ImportError:
+    except ImportError as error:
         print(
             "PySide6 est requis pour l’interface. Installez : "
-            "python -m pip install -e \".[windows-ui]\"",
+            "python -m pip install -e \".[windows-ui]\". "
+            f"Détail de l’import : {error}",
             file=sys.stderr,
         )
         return 1
