@@ -42,6 +42,10 @@ Le composant refuse un fichier source instable, un PDF invalide ou une sortie d�
 
 Le watcher local détecte les modifications `.docx` par polling, ignore les fichiers temporaires Word et regroupe les sauvegardes rapprochées avec un debounce. Avant remplacement, `PdfConflictGuard` vérifie le SHA-256 du PDF courant et lève `ConflictError` si le fichier a changé. Voir [le guide watcher](docs/watcher-conflicts.md). Le déclenchement automatique du pipeline complet sera ajouté dans un service ultérieur.
 
+## Historique local SQLite
+
+La base locale conserve les projets, associations Word/PDF, runs, quatre hashes par run, résultats d’annotations, backups et conflits. Elle reste hors ligne, préserve les chemins Unicode et annule les transactions incomplètes. Voir [le guide de l’historique SQLite](docs/sqlite-history.md).
+
 ## Utilisation du moteur
 
 Le CLI prend l’ancien PDF annoté et le nouveau PDF exporté depuis Word. Il écrit un nouveau PDF et un rapport séparé :

@@ -12,6 +12,7 @@ from .models import (
     SyncRunStatus,
     WordPdfPairRecord,
 )
+from .repository import HistoryRepository
 
 __all__ = [
     "AnnotationRecord",
@@ -24,4 +25,5 @@ __all__ = [
     "SyncRunRecord",
     "SyncRunStatus",
     "WordPdfPairRecord",
+    "HistoryRepository",
 ]
