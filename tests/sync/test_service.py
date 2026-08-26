@@ -55,6 +55,7 @@ def test_service_exports_migrates_replaces_and_records_backup(tmp_path: Path) ->
     outcome = SyncService(repository, exporter, tmp_path / "backups").synchronize(request)
 
     assert outcome.status is SyncRunStatus.COMPLETED
+    assert outcome.export_engine == "word-com"
     assert outcome.run_id is not None
     assert outcome.report is not None and outcome.report.results[0].status.value == "Migrated"
     assert outcome.replacement is not None and outcome.replacement.status == "Completed"

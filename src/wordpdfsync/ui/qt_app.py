@@ -52,7 +52,7 @@ def main() -> int:
     from wordpdfsync.ui.controller import DesktopController
     from wordpdfsync.ui.startup import set_startup_enabled, startup_enabled
     from wordpdfsync.watcher import AutoSyncCoordinator, PollingWatcher
-    from wordpdfsync.word import ComWordExporter
+    from wordpdfsync.word import ComWordExporter, FallbackWordExporter, LibreOfficeExporter
 
     class WorkerSignals(QObject):
         finished = Signal(object)
@@ -377,7 +377,10 @@ def main() -> int:
             self._workers.discard(worker)
             self._active_rows.discard(worker.index)
             self.sync_button.setEnabled(not self._active_rows)
-            self.summary.setText(f"Synchronisation : {outcome.status.value}")
+            engine_labels = {"word-com": "Word COM", "libreoffice": "LibreOffice"}
+            engine = engine_labels.get(outcome.export_engine, outcome.export_engine)
+            engine_suffix = f" — moteur : {engine}" if engine else ""
+            self.summary.setText(f"Synchronisation : {outcome.status.value}{engine_suffix}")
             if worker.automatic:
                 return
             if outcome.status.value in {"Conflict", "Failed"}:
@@ -412,8 +415,12 @@ def main() -> int:
     repository = HistoryRepository(data_dir / "history.sqlite3")
     service = SyncService(
         repository,
-        ComWordExporter(),
+        FallbackWordExporter(
+            ComWordExporter(),
+            LibreOfficeExporter(temp_root=data_dir / "temp"),
+        ),
         data_dir / "backups",
+        temp_root=data_dir / "temp",
     )
     window = MainWindow(
         DesktopController(repository, sync_service=service),

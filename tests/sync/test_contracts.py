@@ -41,6 +41,7 @@ def test_outcome_serialization_is_small_and_machine_readable() -> None:
         "pdf_path": "cours.pdf",
         "run_id": None,
         "error": "échec",
+        "export_engine": None,
         "report": None,
         "replacement": None,
     }

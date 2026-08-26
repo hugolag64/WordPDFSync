@@ -11,7 +11,7 @@ from .migration.engine import MigrationEngine
 from .migration.html_report import write_html
 from .storage import HistoryRepository, SyncRunStatus
 from .sync import SyncRequest, SyncService
-from .word import ComWordExporter
+from .word import ComWordExporter, FallbackWordExporter, LibreOfficeExporter
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -40,7 +40,10 @@ def main(argv: list[str] | None = None) -> int:
             with HistoryRepository(args.database) as history:
                 outcome = SyncService(
                     history,
-                    ComWordExporter(),
+                    FallbackWordExporter(
+                        ComWordExporter(),
+                        LibreOfficeExporter(temp_root=args.backup_dir.parent / "temp"),
+                    ),
                     args.backup_dir,
                 ).synchronize(
                     SyncRequest(

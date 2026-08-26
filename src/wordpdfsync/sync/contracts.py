@@ -33,6 +33,7 @@ class SyncOutcome:
     report: MigrationReport | None = None
     replacement: TransactionResult | None = None
     error: str | None = None
+    export_engine: str | None = None
 
     @property
     def successful(self) -> bool:
@@ -59,6 +60,7 @@ class SyncOutcome:
             "pdf_path": str(self.request.pdf_path),
             "run_id": self.run_id,
             "error": self.error,
+            "export_engine": self.export_engine,
             "report": None if self.report is None else self.report.to_dict(),
             "replacement": replacement,
         }

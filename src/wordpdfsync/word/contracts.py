@@ -14,6 +14,7 @@ class WordExportResult:
     source_size: int
     output_size: int
     duration_ms: int
+    engine: str = "word-com"
 
 
 class WordExporter(Protocol):

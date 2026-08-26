@@ -89,6 +89,7 @@ class SyncService:
         finished = False
         report: MigrationReport | None = None
         replacement: TransactionResult | None = None
+        export_engine: str | None = None
         try:
             pair = self.repository.get_pair(request.pair_id)
             if pair.project_id != request.project_id:
@@ -106,7 +107,8 @@ class SyncService:
             temp_parent.mkdir(parents=True, exist_ok=True)
             with TemporaryDirectory(prefix="sync-", dir=str(temp_parent)) as temp_dir:
                 export_path = Path(temp_dir) / "word-export.pdf"
-                self.exporter.export(request.word_path, export_path)
+                export_result = self.exporter.export(request.word_path, export_path)
+                export_engine = getattr(export_result, "engine", None)
                 word_hash_after = sha256_file(request.word_path)
                 if word_hash_after != word_hash_before:
                     raise RuntimeError("Le document Word a changé pendant l’export.")
@@ -142,6 +144,7 @@ class SyncService:
                         run_id=run_id,
                         report=report,
                         error=finished_run.error,
+                        export_engine=export_engine,
                     )
 
                 candidate = Path(temp_dir) / "migration-candidate.pdf"
@@ -179,6 +182,7 @@ class SyncService:
                     report=report,
                     replacement=replacement,
                     error=finished_run.error,
+                    export_engine=export_engine,
                 )
         except Exception as error:
             user_error = error.user_message if isinstance(error, WordExportError) else str(error)
@@ -194,6 +198,7 @@ class SyncService:
                 report=report,
                 replacement=replacement,
                 error=user_error,
+                export_engine=export_engine,
             )
 
     def restore(self, request: SyncRequest, backup_path: Path) -> TransactionResult:

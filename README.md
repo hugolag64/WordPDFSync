@@ -50,7 +50,7 @@ L’adaptateur Word ouvre le document en lecture seule, désactive les macros et
 .\.venv\Scripts\python.exe -m pip install -e ".[dev,windows]"
 ```
 
-Le composant refuse un fichier source instable, un PDF invalide ou une sortie déjà existante. Il ne modifie jamais le document Word. Voir [le guide Word COM](docs/word-com-export.md) pour le contrat Python, les codes d’erreur et les limites. Ce jalon ne lance pas encore le watcher et ne remplace pas le PDF courant.
+Le composant refuse un fichier source instable, un PDF invalide ou une sortie déjà existante. Il ne modifie jamais le document Word. Word reste le moteur prioritaire ; LibreOffice peut servir de fallback local optionnel si Word COM est indisponible. Le moteur effectivement utilisé est retourné dans le résultat de synchronisation et affiché par l’interface. Voir [le guide Word COM](docs/word-com-export.md) pour le contrat Python, les codes d’erreur et les limites. Ce jalon ne lance pas encore le watcher et ne remplace pas le PDF courant.
 
 ## Watcher et conflits
 
