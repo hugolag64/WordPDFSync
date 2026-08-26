@@ -62,7 +62,7 @@ La base locale conserve les projets, associations Word/PDF, runs, quatre hashes 
 
 Le service de synchronisation assemble l’export Word, la migration des annotations, la détection de conflit, le backup et le remplacement atomique. Il est indépendant de l’interface et du watcher, qui pourront l’appeler sans dupliquer la logique. Voir [le guide du service de synchronisation](docs/sync-service.md).
 
-Une commande manuelle est disponible avec `wordpdfsync.cli sync`; elle retourne un résultat JSON et des codes distincts pour succès, avertissement, conflit et échec.
+Une commande manuelle est disponible avec `wordpdfsync.cli sync`; elle retourne un résultat JSON et peut générer un rapport HTML détaillé avec `--report-html`.
 
 ## Scan et associations
 

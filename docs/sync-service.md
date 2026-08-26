@@ -52,9 +52,10 @@ Une commande CLI appelle le même service :
   --pair-id "..." `
   --word "C:\Cours\Cardiologie.docx" `
   --pdf "C:\Cours\Cardiologie.pdf" `
-  --backup-dir "C:\Cours\.pdfsync\backups"
+  --backup-dir "C:\Cours\.pdfsync\backups" `
+  --report-html "C:\Cours\.pdfsync\reports\Cardiologie.html"
 ```
 
-Le résultat JSON est conçu pour être affiché tel quel par l’interface. Les codes retour sont `0` pour `Completed`, `2` pour `CompletedWithWarnings`, `3` pour `Conflict` et `1` pour `Failed`.
+Le résultat JSON est conçu pour être affiché tel quel par l’interface. `--report-html` génère un rapport lisible avec les scores, candidats et explications échappés. Les codes retour sont `0` pour `Completed`, `2` pour `CompletedWithWarnings`, `3` pour `Conflict` et `1` pour `Failed`.
 
 Les tests utilisent un exporteur simulé : aucune installation de Word n’est nécessaire pour valider le workflow. L’export Word réel reste soumis à la présence de Word Desktop et de l’extra `windows`.

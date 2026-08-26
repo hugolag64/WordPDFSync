@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 from .migration.engine import MigrationEngine
+from .migration.html_report import write_html
 from .storage import HistoryRepository, SyncRunStatus
 from .sync import SyncRequest, SyncService
 from .word import ComWordExporter
@@ -28,6 +29,7 @@ def _parser() -> argparse.ArgumentParser:
     sync.add_argument("--word", type=Path, required=True)
     sync.add_argument("--pdf", type=Path, required=True)
     sync.add_argument("--backup-dir", type=Path, required=True)
+    sync.add_argument("--report-html", type=Path)
     return parser
 
 
@@ -51,6 +53,12 @@ def main(argv: list[str] | None = None) -> int:
         except OSError as error:
             print(f"Erreur de fichier : {error}", file=sys.stderr)
             return 1
+        if args.report_html is not None and outcome.report is not None:
+            try:
+                write_html(args.report_html, outcome.report)
+            except OSError as error:
+                print(f"Erreur d’écriture du rapport HTML : {error}", file=sys.stderr)
+                return 1
         print(json.dumps(outcome.to_dict(), ensure_ascii=False, indent=2, sort_keys=True))
         if outcome.status is SyncRunStatus.COMPLETED:
             return 0
