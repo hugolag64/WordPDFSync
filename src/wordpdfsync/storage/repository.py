@@ -84,6 +84,17 @@ def _run_from_row(row: sqlite3.Row) -> SyncRunRecord:
     )
 
 
+def _pair_from_row(row: sqlite3.Row) -> WordPdfPairRecord:
+    return WordPdfPairRecord(
+        pair_id=row["pair_id"],
+        project_id=row["project_id"],
+        document_id=row["document_id"],
+        created_at=row["created_at"],
+        baseline_word_hash=row["baseline_word_hash"],
+        baseline_pdf_hash=row["baseline_pdf_hash"],
+    )
+
+
 class HistoryRepository:
     """Persist synchronization metadata in a local SQLite database."""
 
@@ -248,6 +259,40 @@ class HistoryRepository:
             baseline_word_hash=baseline_word_hash,
             baseline_pdf_hash=baseline_pdf_hash,
         )
+
+    def get_pair(self, pair_id: str) -> WordPdfPairRecord:
+        pair_id = _required_id(pair_id, "pair_id")
+        row = self._connection.execute(
+            "SELECT * FROM word_pdf_pairs WHERE pair_id = ?", (pair_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"unknown pair: {pair_id}")
+        return _pair_from_row(row)
+
+    def update_pair_baseline(
+        self,
+        pair_id: str,
+        word_hash: str,
+        pdf_hash: str,
+    ) -> WordPdfPairRecord:
+        pair_id = _required_id(pair_id, "pair_id")
+        word_hash = _hash_text(word_hash, "word_hash")
+        pdf_hash = _hash_text(pdf_hash, "pdf_hash")
+        with self._transaction() as connection:
+            connection.execute(
+                """
+                UPDATE word_pdf_pairs
+                SET baseline_word_hash = ?, baseline_pdf_hash = ?
+                WHERE pair_id = ?
+                """,
+                (word_hash, pdf_hash, pair_id),
+            )
+            row = connection.execute(
+                "SELECT * FROM word_pdf_pairs WHERE pair_id = ?", (pair_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"unknown pair: {pair_id}")
+        return _pair_from_row(row)
 
     def start_run(self, pair_id: str, hashes: RunHashes) -> SyncRunRecord:
         pair_id = _required_id(pair_id, "pair_id")

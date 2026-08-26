@@ -46,6 +46,10 @@ Le watcher local détecte les modifications `.docx` par polling, ignore les fich
 
 La base locale conserve les projets, associations Word/PDF, runs, quatre hashes par run, résultats d’annotations, backups et conflits. Elle reste hors ligne, préserve les chemins Unicode et annule les transactions incomplètes. Voir [le guide de l’historique SQLite](docs/sqlite-history.md).
 
+## Synchronisation manuelle
+
+Le service de synchronisation assemble l’export Word, la migration des annotations, la détection de conflit, le backup et le remplacement atomique. Il est indépendant de l’interface et du watcher, qui pourront l’appeler sans dupliquer la logique. Voir [le guide du service de synchronisation](docs/sync-service.md).
+
 ## Utilisation du moteur
 
 Le CLI prend l’ancien PDF annoté et le nouveau PDF exporté depuis Word. Il écrit un nouveau PDF et un rapport séparé :
