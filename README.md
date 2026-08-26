@@ -28,6 +28,16 @@ Vérifier l’installation :
 pwsh -File scripts\verify_migration.ps1
 ```
 
+## Export Word COM
+
+L’adaptateur Word ouvre le document en lecture seule, désactive les macros et exporte un PDF temporaire avec `ExportAsFixedFormat`. Sur Windows avec Word Desktop, installer l’extra optionnel :
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,windows]"
+```
+
+Le composant refuse un fichier source instable, un PDF invalide ou une sortie déjà existante. Il ne modifie jamais le document Word. Voir [le guide Word COM](docs/word-com-export.md) pour le contrat Python, les codes d’erreur et les limites. Ce jalon ne lance pas encore le watcher et ne remplace pas le PDF courant.
+
 ## Utilisation du moteur
 
 Le CLI prend l’ancien PDF annoté et le nouveau PDF exporté depuis Word. Il écrit un nouveau PDF et un rapport séparé :

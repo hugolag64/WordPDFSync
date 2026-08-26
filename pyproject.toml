@@ -20,6 +20,9 @@ dev = [
     "pytest-cov>=6,<7",
     "reportlab>=4,<5",
 ]
+windows = [
+    "pywin32>=306; platform_system == 'Windows'",
+]
 
 [project.scripts]
 wordpdfsync = "wordpdfsync.cli:main"
@@ -34,4 +37,3 @@ wordpdfsync = ["py.typed"]
 pythonpath = ["src"]
 testpaths = ["tests"]
 addopts = "-ra"
-
