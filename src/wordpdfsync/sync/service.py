@@ -17,6 +17,7 @@ from wordpdfsync.pdf.validator import PdfValidator, ValidationReport
 from wordpdfsync.safety.conflicts import PdfConflictGuard
 from wordpdfsync.safety.hashing import sha256_file
 from wordpdfsync.safety.transactions import TransactionResult, atomic_replace_pdf
+from wordpdfsync.safety.backups import restore_backup as restore_pdf_backup
 from wordpdfsync.storage import (
     AnnotationRecord,
     BackupRecord,
@@ -193,6 +194,28 @@ class SyncService:
                 report=report,
                 replacement=replacement,
                 error=user_error,
+            )
+
+    def restore(self, request: SyncRequest, backup_path: Path) -> TransactionResult:
+        """Restore a selected backup only if the current PDF is still unchanged."""
+
+        try:
+            pair = self.repository.get_pair(request.pair_id)
+            if pair.project_id != request.project_id:
+                raise ValueError("the pair does not belong to the requested project")
+            expected_current_hash = self.conflict_guard.snapshot(request.pdf_path)
+            return restore_pdf_backup(
+                Path(backup_path),
+                request.pdf_path,
+                expected_current_hash,
+                self.backup_dir,
+            )
+        except Exception as error:
+            return TransactionResult(
+                "Failed",
+                str(request.pdf_path),
+                str(backup_path),
+                error=str(error),
             )
 
     @staticmethod

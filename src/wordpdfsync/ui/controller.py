@@ -14,6 +14,7 @@ from wordpdfsync.scanner import (
     ScanResult,
 )
 from wordpdfsync.storage import HistoryRepository, ProjectRecord
+from wordpdfsync.safety.transactions import TransactionResult
 from wordpdfsync.sync import SyncOutcome, SyncRequest
 
 
@@ -158,6 +159,32 @@ class DesktopController:
         result = replace(self._current_view.result, associations=tuple(associations))
         self._current_view = replace(self._current_view, result=result, rows=tuple(rows))
         return self._current_view
+
+    def restore_row(self, index: int) -> TransactionResult:
+        if self._current_view is None:
+            raise RuntimeError("scan a project before restoring a backup")
+        if index < 0 or index >= len(self._current_view.rows):
+            raise IndexError("document row is out of range")
+        row = self._current_view.rows[index]
+        if row.pair_id is None or row.pdf_path is None:
+            raise ValueError("a resolved Word/PDF association is required")
+        if self.sync_service is None or not hasattr(self.sync_service, "restore"):
+            raise RuntimeError("no restore service configured")
+        backup = None
+        for run in self.repository.list_runs(row.pair_id):
+            backups = self.repository.list_backups(run.run_id, limit=1)
+            if backups:
+                backup = backups[0]
+                break
+        if backup is None:
+            raise ValueError("no backup is available for this document")
+        request = SyncRequest(
+            project_id=self._current_view.project.project_id,
+            pair_id=row.pair_id,
+            word_path=row.word_path,
+            pdf_path=row.pdf_path,
+        )
+        return self.sync_service.restore(request, Path(backup.path))
 
     def _get_or_create_project(self, name: str, root: Path) -> ProjectRecord:
         try:

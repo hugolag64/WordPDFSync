@@ -105,6 +105,16 @@ def _project_from_row(row: sqlite3.Row) -> ProjectRecord:
     )
 
 
+def _backup_from_row(row: sqlite3.Row) -> BackupRecord:
+    return BackupRecord(
+        backup_id=row["backup_id"],
+        path=row["path"],
+        sha256=row["sha256"],
+        size=row["size"],
+        created_at=row["created_at"],
+    )
+
+
 class HistoryRepository:
     """Persist synchronization metadata in a local SQLite database."""
 
@@ -520,6 +530,21 @@ class HistoryRepository:
                 """,
                 (backup_id, run_id, path, sha256, backup.size, backup.created_at),
             )
+
+    def list_backups(self, run_id: str, limit: int = 50) -> tuple[BackupRecord, ...]:
+        run_id = _required_id(run_id, "run_id")
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            raise ValueError("limit must be a positive integer")
+        rows = self._connection.execute(
+            """
+            SELECT * FROM backups
+            WHERE run_id = ?
+            ORDER BY created_at DESC
+            LIMIT ?
+            """,
+            (run_id, limit),
+        ).fetchall()
+        return tuple(_backup_from_row(row) for row in rows)
 
     def record_conflict(self, run_id: str, conflict: ConflictRecord) -> None:
         if not isinstance(conflict, ConflictRecord):

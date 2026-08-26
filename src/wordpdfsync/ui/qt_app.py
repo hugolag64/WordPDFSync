@@ -151,6 +151,9 @@ def main() -> int:
             resolve_button = QPushButton("Associer un candidat")
             resolve_button.clicked.connect(self._resolve_selected)
             actions.addWidget(resolve_button)
+            restore_button = QPushButton("Restaurer le dernier backup")
+            restore_button.clicked.connect(self._restore_selected)
+            actions.addWidget(restore_button)
             actions.addStretch(1)
             layout.addLayout(actions)
             self.setStyleSheet(
@@ -267,6 +270,22 @@ def main() -> int:
             self.table.item(row_index, 2).setText(str(resolved.pdf_path or "—"))
             self.table.item(row_index, 4).setText(resolved.pair_id or "À associer")
             self.summary.setText("Association mémorisée ; le document est maintenant synchronisable.")
+
+        def _restore_selected(self) -> None:
+            row = self.table.currentRow()
+            if row < 0:
+                QMessageBox.information(self, "Aucun document", "Sélectionnez un document Word.")
+                return
+            try:
+                result = self.controller.restore_row(row)
+            except Exception as error:
+                QMessageBox.warning(self, "Restauration impossible", str(error))
+                return
+            if result.status == "Completed":
+                self.summary.setText("Le dernier backup a été restauré ; l’état précédent a été sauvegardé.")
+                QMessageBox.information(self, "Restauration terminée", "Le PDF précédent a été restauré en sécurité.")
+            else:
+                QMessageBox.warning(self, "Restauration non appliquée", result.error or result.status)
 
         def _start_sync(self, row: int, automatic: bool = False) -> None:
             if row in self._active_rows:
