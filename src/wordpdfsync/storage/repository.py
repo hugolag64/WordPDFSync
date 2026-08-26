@@ -4,13 +4,25 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from datetime import datetime, timezone
+import json
 from pathlib import Path
 import os
 import sqlite3
 from typing import Iterator
 from uuid import uuid4
 
-from .models import DocumentRecord, ProjectRecord, WordPdfPairRecord
+from .models import (
+    AnnotationRecord,
+    BackupRecord,
+    ConflictRecord,
+    DocumentRecord,
+    MappingRecord,
+    ProjectRecord,
+    RunHashes,
+    SyncRunRecord,
+    SyncRunStatus,
+    WordPdfPairRecord,
+)
 from .schema import migrate
 
 
@@ -29,6 +41,47 @@ def _required_id(value: str, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{label} must not be empty")
     return value
+
+
+def _hash_text(value: str, label: str) -> str:
+    if not isinstance(value, str) or len(value) != 64:
+        raise ValueError(f"{label} must be a 64-character SHA-256 hash")
+    return value
+
+
+def _status(value: str | SyncRunStatus) -> SyncRunStatus:
+    try:
+        return value if isinstance(value, SyncRunStatus) else SyncRunStatus(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"unknown sync run status: {value!r}") from error
+
+
+def _json_text(value: str, label: str) -> str:
+    if not isinstance(value, str):
+        raise ValueError(f"{label} must be a JSON string")
+    try:
+        json.loads(value)
+    except json.JSONDecodeError as error:
+        raise ValueError(f"{label} must contain valid JSON") from error
+    return value
+
+
+def _run_from_row(row: sqlite3.Row) -> SyncRunRecord:
+    return SyncRunRecord(
+        run_id=row["run_id"],
+        pair_id=row["pair_id"],
+        status=SyncRunStatus(row["status"]),
+        started_at=row["started_at"],
+        finished_at=row["finished_at"],
+        duration_ms=row["duration_ms"],
+        hashes=RunHashes(
+            old_word_hash=row["old_word_hash"],
+            new_word_hash=row["new_word_hash"],
+            old_pdf_hash=row["old_pdf_hash"],
+            new_pdf_hash=row["new_pdf_hash"],
+        ),
+        error=row["error"],
+    )
 
 
 class HistoryRepository:
@@ -195,3 +248,225 @@ class HistoryRepository:
             baseline_word_hash=baseline_word_hash,
             baseline_pdf_hash=baseline_pdf_hash,
         )
+
+    def start_run(self, pair_id: str, hashes: RunHashes) -> SyncRunRecord:
+        pair_id = _required_id(pair_id, "pair_id")
+        if not isinstance(hashes, RunHashes):
+            raise ValueError("hashes must be a RunHashes record")
+        hash_values = (
+            _hash_text(hashes.old_word_hash, "old_word_hash"),
+            _hash_text(hashes.new_word_hash, "new_word_hash"),
+            _hash_text(hashes.old_pdf_hash, "old_pdf_hash"),
+            _hash_text(hashes.new_pdf_hash, "new_pdf_hash"),
+        )
+        started_at = _utc_now()
+        run = SyncRunRecord(
+            run_id=uuid4().hex,
+            pair_id=pair_id,
+            status=SyncRunStatus.STARTED,
+            started_at=started_at,
+            finished_at=None,
+            duration_ms=None,
+            hashes=hashes,
+            error=None,
+        )
+        with self._transaction() as connection:
+            if connection.execute(
+                "SELECT 1 FROM word_pdf_pairs WHERE pair_id = ?", (pair_id,)
+            ).fetchone() is None:
+                raise KeyError(f"unknown pair: {pair_id}")
+            connection.execute(
+                """
+                INSERT INTO sync_runs(
+                    run_id, pair_id, status, started_at, finished_at, duration_ms,
+                    old_word_hash, new_word_hash, old_pdf_hash, new_pdf_hash, error
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    run.run_id,
+                    run.pair_id,
+                    run.status.value,
+                    run.started_at,
+                    run.finished_at,
+                    run.duration_ms,
+                    *hash_values,
+                    run.error,
+                ),
+            )
+        return run
+
+    def finish_run(
+        self,
+        run_id: str,
+        status: str | SyncRunStatus,
+        error: str | None = None,
+    ) -> SyncRunRecord:
+        run_id = _required_id(run_id, "run_id")
+        final_status = _status(status)
+        if error is not None and not isinstance(error, str):
+            raise ValueError("error must be a string or None")
+        finished_at = _utc_now()
+
+        with self._transaction() as connection:
+            row = connection.execute(
+                "SELECT * FROM sync_runs WHERE run_id = ?", (run_id,)
+            ).fetchone()
+            if row is None:
+                raise KeyError(f"unknown run: {run_id}")
+            started_at = datetime.fromisoformat(row["started_at"])
+            finished = datetime.fromisoformat(finished_at)
+            duration_ms = max(0, int((finished - started_at).total_seconds() * 1000))
+            connection.execute(
+                """
+                UPDATE sync_runs
+                SET status = ?, finished_at = ?, duration_ms = ?, error = ?
+                WHERE run_id = ?
+                """,
+                (final_status.value, finished_at, duration_ms, error, run_id),
+            )
+            updated = connection.execute(
+                "SELECT * FROM sync_runs WHERE run_id = ?", (run_id,)
+            ).fetchone()
+        return _run_from_row(updated)
+
+    def get_run(self, run_id: str) -> SyncRunRecord:
+        run_id = _required_id(run_id, "run_id")
+        row = self._connection.execute(
+            "SELECT * FROM sync_runs WHERE run_id = ?", (run_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"unknown run: {run_id}")
+        return _run_from_row(row)
+
+    def list_runs(self, pair_id: str, limit: int = 50) -> tuple[SyncRunRecord, ...]:
+        pair_id = _required_id(pair_id, "pair_id")
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            raise ValueError("limit must be a positive integer")
+        rows = self._connection.execute(
+            """
+            SELECT * FROM sync_runs
+            WHERE pair_id = ?
+            ORDER BY started_at DESC
+            LIMIT ?
+            """,
+            (pair_id, limit),
+        ).fetchall()
+        return tuple(_run_from_row(row) for row in rows)
+
+    def _require_run(self, connection: sqlite3.Connection, run_id: str) -> str:
+        run_id = _required_id(run_id, "run_id")
+        if connection.execute(
+            "SELECT 1 FROM sync_runs WHERE run_id = ?", (run_id,)
+        ).fetchone() is None:
+            raise KeyError(f"unknown run: {run_id}")
+        return run_id
+
+    def record_annotation(self, run_id: str, annotation: AnnotationRecord) -> None:
+        if not isinstance(annotation, AnnotationRecord):
+            raise ValueError("annotation must be an AnnotationRecord")
+        annotation_id = _required_id(annotation.annotation_id, "annotation_id")
+        with self._transaction() as connection:
+            run_id = self._require_run(connection, run_id)
+            connection.execute(
+                """
+                INSERT INTO annotations(
+                    run_id, annotation_id, subtype, status, explanation, score, margin
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    run_id,
+                    annotation_id,
+                    annotation.subtype,
+                    annotation.status,
+                    annotation.explanation,
+                    annotation.score,
+                    annotation.margin,
+                ),
+            )
+
+    def record_mapping(self, run_id: str, mapping: MappingRecord) -> None:
+        if not isinstance(mapping, MappingRecord):
+            raise ValueError("mapping must be a MappingRecord")
+        annotation_id = _required_id(mapping.annotation_id, "annotation_id")
+        candidates_json = _json_text(mapping.candidates_json, "candidates_json")
+        details_json = _json_text(mapping.details_json, "details_json")
+        with self._transaction() as connection:
+            run_id = self._require_run(connection, run_id)
+            if connection.execute(
+                """
+                SELECT 1 FROM annotations
+                WHERE run_id = ? AND annotation_id = ?
+                """,
+                (run_id, annotation_id),
+            ).fetchone() is None:
+                raise KeyError(f"unknown annotation: {annotation_id}")
+            connection.execute(
+                """
+                INSERT INTO annotation_mappings(
+                    mapping_id, run_id, annotation_id, target_page,
+                    candidates_json, score, details_json
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    uuid4().hex,
+                    run_id,
+                    annotation_id,
+                    mapping.target_page,
+                    candidates_json,
+                    mapping.score,
+                    details_json,
+                ),
+            )
+
+    def record_backup(self, run_id: str, backup: BackupRecord) -> None:
+        if not isinstance(backup, BackupRecord):
+            raise ValueError("backup must be a BackupRecord")
+        backup_id = _required_id(backup.backup_id, "backup_id")
+        path = _path_text(backup.path, "backup.path")
+        sha256 = _hash_text(backup.sha256, "backup.sha256")
+        if backup.size < 0:
+            raise ValueError("backup.size must not be negative")
+        with self._transaction() as connection:
+            run_id = self._require_run(connection, run_id)
+            connection.execute(
+                """
+                INSERT INTO backups(backup_id, run_id, path, sha256, size, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (backup_id, run_id, path, sha256, backup.size, backup.created_at),
+            )
+
+    def record_conflict(self, run_id: str, conflict: ConflictRecord) -> None:
+        if not isinstance(conflict, ConflictRecord):
+            raise ValueError("conflict must be a ConflictRecord")
+        conflict_id = _required_id(conflict.conflict_id, "conflict_id")
+        path = _path_text(conflict.path, "conflict.path")
+        expected_sha256 = _hash_text(conflict.expected_sha256, "expected_sha256")
+        actual_sha256 = (
+            None
+            if conflict.actual_sha256 is None
+            else _hash_text(conflict.actual_sha256, "actual_sha256")
+        )
+        if not isinstance(conflict.resolution, str) or not conflict.resolution.strip():
+            raise ValueError("conflict.resolution must not be empty")
+        with self._transaction() as connection:
+            run_id = self._require_run(connection, run_id)
+            connection.execute(
+                """
+                INSERT INTO conflicts(
+                    conflict_id, run_id, path, expected_sha256, actual_sha256, resolution
+                )
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    conflict_id,
+                    run_id,
+                    path,
+                    expected_sha256,
+                    actual_sha256,
+                    conflict.resolution,
+                ),
+            )
