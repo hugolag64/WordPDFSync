@@ -20,6 +20,8 @@ def main() -> int:
             QApplication,
             QFileDialog,
             QCheckBox,
+            QDialog,
+            QDialogButtonBox,
             QHBoxLayout,
             QHeaderView,
             QInputDialog,
@@ -148,6 +150,9 @@ def main() -> int:
             self.sync_button.setObjectName("primary")
             self.sync_button.clicked.connect(self._sync_selected)
             actions.addWidget(self.sync_button)
+            history_button = QPushButton("Historique et backups")
+            history_button.clicked.connect(self._show_history)
+            actions.addWidget(history_button)
             resolve_button = QPushButton("Associer un candidat")
             resolve_button.clicked.connect(self._resolve_selected)
             actions.addWidget(resolve_button)
@@ -234,6 +239,47 @@ def main() -> int:
                 QMessageBox.information(self, "Aucun document", "Sélectionnez un document Word.")
                 return
             self._start_sync(row)
+
+        def _show_history(self) -> None:
+            row_index = self.table.currentRow()
+            if row_index < 0:
+                QMessageBox.information(self, "Aucun document", "Sélectionnez un document Word.")
+                return
+            try:
+                history = self.controller.history_for_row(row_index)
+            except Exception as error:
+                QMessageBox.warning(self, "Historique indisponible", str(error))
+                return
+
+            dialog = QDialog(self)
+            dialog.setWindowTitle("Historique des synchronisations")
+            dialog.resize(900, 420)
+            dialog_layout = QVBoxLayout(dialog)
+            table = QTableWidget(len(history), 5, dialog)
+            table.setHorizontalHeaderLabels(["État", "Début", "Durée", "Backups", "Erreur"])
+            table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+            table.setAlternatingRowColors(True)
+            table.horizontalHeader().setStretchLastSection(True)
+            table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+            table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+            table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+            table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+            for row, entry in enumerate(history):
+                table.setItem(row, 0, QTableWidgetItem(entry.status.value))
+                table.setItem(row, 1, QTableWidgetItem(entry.started_at))
+                duration = "—" if entry.duration_ms is None else f"{entry.duration_ms} ms"
+                table.setItem(row, 2, QTableWidgetItem(duration))
+                backup_text = "\n".join(backup.path for backup in entry.backups) or "—"
+                table.setItem(row, 3, QTableWidgetItem(backup_text))
+                table.setItem(row, 4, QTableWidgetItem(entry.error or "—"))
+            if not history:
+                table.setEnabled(False)
+            dialog_layout.addWidget(table, 1)
+            close = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+            close.rejected.connect(dialog.reject)
+            close.accepted.connect(dialog.accept)
+            dialog_layout.addWidget(close)
+            dialog.exec()
 
         def _resolve_selected(self) -> None:
             row_index = self.table.currentRow()

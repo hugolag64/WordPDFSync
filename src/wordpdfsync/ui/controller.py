@@ -13,7 +13,7 @@ from wordpdfsync.scanner import (
     ProjectScanner,
     ScanResult,
 )
-from wordpdfsync.storage import HistoryRepository, ProjectRecord
+from wordpdfsync.storage import BackupRecord, HistoryRepository, ProjectRecord, SyncRunStatus
 from wordpdfsync.safety.transactions import TransactionResult
 from wordpdfsync.sync import SyncOutcome, SyncRequest
 
@@ -43,6 +43,19 @@ class ProjectView:
     project: ProjectRecord
     result: ScanResult
     rows: tuple[DocumentRow, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class HistoryEntry:
+    """A synchronization run together with backups available for restoration."""
+
+    run_id: str
+    status: SyncRunStatus
+    started_at: str
+    finished_at: str | None
+    duration_ms: int | None
+    error: str | None
+    backups: tuple[BackupRecord, ...]
 
 
 class DesktopController:
@@ -185,6 +198,30 @@ class DesktopController:
             pdf_path=row.pdf_path,
         )
         return self.sync_service.restore(request, Path(backup.path))
+
+    def history_for_row(self, index: int, limit: int = 20) -> tuple[HistoryEntry, ...]:
+        """Return persisted runs and their backups for a scanned document."""
+        if self._current_view is None:
+            raise RuntimeError("scan a project before reading synchronization history")
+        if index < 0 or index >= len(self._current_view.rows):
+            raise IndexError("document row is out of range")
+        if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
+            raise ValueError("limit must be a positive integer")
+        pair_id = self._current_view.rows[index].pair_id
+        if pair_id is None:
+            return ()
+        return tuple(
+            HistoryEntry(
+                run_id=run.run_id,
+                status=run.status,
+                started_at=run.started_at,
+                finished_at=run.finished_at,
+                duration_ms=run.duration_ms,
+                error=run.error,
+                backups=self.repository.list_backups(run.run_id),
+            )
+            for run in self.repository.list_runs(pair_id, limit=limit)
+        )
 
     def _get_or_create_project(self, name: str, root: Path) -> ProjectRecord:
         try:

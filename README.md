@@ -34,6 +34,8 @@ Puis lancer :
 .\scripts\run.ps1
 ```
 
+Pour une utilisation par double-clic, lancer `WordPdfSync.bat` à la racine du projet. Il installe automatiquement l’environnement manquant, puis ouvre l’interface Windows. L’historique des synchronisations et les chemins des backups sont conservés dans `%LOCALAPPDATA%\WordPdfSync` et consultables depuis le bouton « Historique et backups ».
+
 Vérifier l’installation :
 
 ```powershell

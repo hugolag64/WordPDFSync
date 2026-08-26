@@ -1,5 +1,9 @@
 # Packaging Windows
 
+## Lancement par double-clic
+
+Le fichier `WordPdfSync.bat` à la racine prépare automatiquement `.venv` avec `scripts/setup.ps1` si nécessaire, puis lance l’interface via `scripts/run.ps1`. Il peut être placé en raccourci sur le bureau sans dépendre du dossier courant.
+
 ## Build portable
 
 Installer l’environnement de développement et PyInstaller :
