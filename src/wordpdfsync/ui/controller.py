@@ -91,6 +91,15 @@ class DesktopController:
     def set_paused(self, paused: bool) -> None:
         self.paused = paused
 
+    def row_index_for_word(self, word_path: Path) -> int | None:
+        if self._current_view is None:
+            return None
+        resolved = Path(word_path).resolve()
+        for index, row in enumerate(self._current_view.rows):
+            if row.word_path.resolve() == resolved:
+                return index
+        return None
+
     def sync_row(self, index: int) -> SyncOutcome:
         if self.paused:
             raise RuntimeError("synchronization is paused")

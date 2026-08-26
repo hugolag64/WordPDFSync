@@ -14,11 +14,12 @@ def application_data_dir() -> Path:
 
 def main() -> int:
     try:
-        from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
+        from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Signal
         from PySide6.QtGui import QAction, QFont
         from PySide6.QtWidgets import (
             QApplication,
             QFileDialog,
+            QCheckBox,
             QHBoxLayout,
             QHeaderView,
             QLabel,
@@ -46,6 +47,7 @@ def main() -> int:
     from wordpdfsync.sync import SyncOutcome, SyncService
     from wordpdfsync.ui.controller import DesktopController
     from wordpdfsync.ui.startup import set_startup_enabled, startup_enabled
+    from wordpdfsync.watcher import AutoSyncCoordinator, PollingWatcher
     from wordpdfsync.word import ComWordExporter
 
     class WorkerSignals(QObject):
@@ -53,10 +55,11 @@ def main() -> int:
         failed = Signal(str)
 
     class SyncWorker(QRunnable):
-        def __init__(self, controller: DesktopController, index: int) -> None:
+        def __init__(self, controller: DesktopController, index: int, automatic: bool = False) -> None:
             super().__init__()
             self.controller = controller
             self.index = index
+            self.automatic = automatic
             self.signals = WorkerSignals()
 
         def run(self) -> None:
@@ -78,6 +81,11 @@ def main() -> int:
             self.keep_in_tray = keep_in_tray
             self.quit_requested = False
             self._workers: set[SyncWorker] = set()
+            self._active_rows: set[int] = set()
+            self._auto_coordinator = None
+            self._auto_timer = QTimer(self)
+            self._auto_timer.setInterval(500)
+            self._auto_timer.timeout.connect(self._poll_auto)
             self.setWindowTitle("WordPdfSync")
             self.resize(1100, 680)
             self._build_ui()
@@ -108,10 +116,15 @@ def main() -> int:
             self.pause = QPushButton("Mettre en pause")
             self.pause.setCheckable(True)
             self.pause.clicked.connect(self._toggle_pause)
+            self.auto_watch = QCheckBox("Surveillance automatique")
+            self.auto_watch.setEnabled(False)
+            self.auto_watch.setAccessibleName("Surveillance automatique")
+            self.auto_watch.toggled.connect(self._toggle_auto)
             toolbar.addWidget(self.root_input, 1)
             toolbar.addWidget(choose)
             toolbar.addWidget(scan)
             toolbar.addWidget(self.pause)
+            toolbar.addWidget(self.auto_watch)
             layout.addLayout(toolbar)
 
             self.summary = QLabel("Choisissez un dossier pour commencer.")
@@ -165,6 +178,16 @@ def main() -> int:
             except Exception as error:
                 QMessageBox.critical(self, "Analyse impossible", str(error))
                 return
+            self._auto_timer.stop()
+            self._auto_coordinator = AutoSyncCoordinator(
+                PollingWatcher(root),
+                self.controller.row_index_for_word,
+                debounce_seconds=2.0,
+            )
+            self.auto_watch.blockSignals(True)
+            self.auto_watch.setChecked(False)
+            self.auto_watch.setEnabled(True)
+            self.auto_watch.blockSignals(False)
             self.table.setRowCount(0)
             for index, row in enumerate(view.rows):
                 self.table.insertRow(index)
@@ -185,13 +208,32 @@ def main() -> int:
             self.controller.set_paused(checked)
             self.pause.setText("Reprendre" if checked else "Mettre en pause")
 
+        def _toggle_auto(self, checked: bool) -> None:
+            if checked and self._auto_coordinator is not None:
+                self._auto_timer.start()
+            else:
+                self._auto_timer.stop()
+
+        def _poll_auto(self) -> None:
+            if self.controller.paused or self._auto_coordinator is None:
+                return
+            for trigger in self._auto_coordinator.poll():
+                if trigger.row_index not in self._active_rows:
+                    self._start_sync(trigger.row_index, automatic=True)
+
         def _sync_selected(self) -> None:
             row = self.table.currentRow()
             if row < 0:
                 QMessageBox.information(self, "Aucun document", "Sélectionnez un document Word.")
                 return
+            self._start_sync(row)
+
+        def _start_sync(self, row: int, automatic: bool = False) -> None:
+            if row in self._active_rows:
+                return
+            self._active_rows.add(row)
             self.sync_button.setEnabled(False)
-            worker = SyncWorker(self.controller, row)
+            worker = SyncWorker(self.controller, row, automatic=automatic)
             self._workers.add(worker)
             worker.signals.finished.connect(lambda outcome, w=worker: self._sync_finished(w, outcome))
             worker.signals.failed.connect(lambda error, w=worker: self._sync_failed(w, error))
@@ -199,8 +241,11 @@ def main() -> int:
 
         def _sync_finished(self, worker: SyncWorker, outcome: SyncOutcome) -> None:
             self._workers.discard(worker)
-            self.sync_button.setEnabled(True)
+            self._active_rows.discard(worker.index)
+            self.sync_button.setEnabled(not self._active_rows)
             self.summary.setText(f"Synchronisation : {outcome.status.value}")
+            if worker.automatic:
+                return
             if outcome.status.value in {"Conflict", "Failed"}:
                 QMessageBox.warning(self, "Synchronisation non appliquée", outcome.error or outcome.status.value)
             elif outcome.status.value == "CompletedWithWarnings":
@@ -210,7 +255,11 @@ def main() -> int:
 
         def _sync_failed(self, worker: SyncWorker, error: str) -> None:
             self._workers.discard(worker)
-            self.sync_button.setEnabled(True)
+            self._active_rows.discard(worker.index)
+            self.sync_button.setEnabled(not self._active_rows)
+            if worker.automatic:
+                self.summary.setText(f"Synchronisation automatique : échec — {error}")
+                return
             QMessageBox.critical(self, "Erreur", error)
 
         def closeEvent(self, event) -> None:  # pragma: no cover - Qt callback

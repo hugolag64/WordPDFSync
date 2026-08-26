@@ -33,8 +33,10 @@ Les données applicatives sont conservées dans `%LOCALAPPDATA%\WordPdfSync` : h
 - messages distincts pour succès, avertissement, conflit et échec ;
 - zone de notification Windows avec ouverture, pause/reprise et sortie ;
 - activation explicite du démarrage avec Windows via la clé utilisateur `Run`.
+- activation d’une surveillance automatique avec polling et debounce de 2 secondes ;
+- synchronisation automatique exécutée hors du thread graphique.
 
-Une association `Ambiguous` ou `Missing` n’est pas synchronisée automatiquement. La validation manuelle des associations et la résolution détaillée d’annotations seront ajoutées sur les prochains jalons. Fermer la fenêtre la masque dans la zone de notification lorsqu’elle est disponible ; utiliser `Quitter` dans le menu du tray pour arrêter complètement l’application.
+Une association `Ambiguous` ou `Missing` n’est pas synchronisée automatiquement. Un nouveau fichier Word nécessite un scan explicite avant d’être surveillé ; cela évite toute association implicite. La validation manuelle des associations et la résolution détaillée d’annotations seront ajoutées sur les prochains jalons. Fermer la fenêtre la masque dans la zone de notification lorsqu’elle est disponible ; utiliser `Quitter` dans le menu du tray pour arrêter complètement l’application.
 
 ## Limite d’environnement
 
