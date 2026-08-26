@@ -8,4 +8,5 @@ def test_windows_launcher_bootstraps_and_starts_from_repo_root() -> None:
     assert 'cd /d "%~dp0"' in content
     assert 'scripts\\setup.ps1' in content
     assert 'scripts\\run.ps1' in content
+    assert 'import PySide6' in content
     assert "if errorlevel 1" in content

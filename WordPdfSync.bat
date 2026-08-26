@@ -2,7 +2,14 @@
 setlocal
 cd /d "%~dp0"
 
-if not exist ".venv\Scripts\python.exe" (
+set "needs_setup="
+if not exist ".venv\Scripts\python.exe" set "needs_setup=1"
+if not defined needs_setup (
+    ".venv\Scripts\python.exe" -c "import PySide6" >nul 2>&1
+    if errorlevel 1 set "needs_setup=1"
+)
+
+if defined needs_setup (
     echo Environnement Python absent. Installation en cours...
     powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\setup.ps1"
     if errorlevel 1 (
