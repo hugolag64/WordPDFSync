@@ -38,6 +38,7 @@ Les données applicatives sont conservées dans `%LOCALAPPDATA%\WordPdfSync` : h
 - résolution explicite d’une association ambiguë avec mémorisation SQLite.
 - restauration du dernier backup avec nouveau contrôle de hash.
 - consultation de l’historique des synchronisations et des backups par document.
+- mémorisation du dernier dossier analysé et réouverture automatique au démarrage.
 
 Une association `Ambiguous` ou `Missing` n’est pas synchronisée automatiquement. Sélectionnez une ligne ambiguë puis `Associer un candidat` pour mémoriser le choix. Le bouton `Restaurer le dernier backup` vérifie le hash du PDF courant avant d’appliquer la restauration et sauvegarde l’état courant. Un nouveau fichier Word nécessite un scan explicite avant d’être surveillé ; cela évite toute association implicite. La résolution détaillée d’annotations sera ajoutée sur un prochain jalon. Fermer la fenêtre la masque dans la zone de notification lorsqu’elle est disponible ; utiliser `Quitter` dans le menu du tray pour arrêter complètement l’application.
 

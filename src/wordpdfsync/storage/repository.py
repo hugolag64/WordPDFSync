@@ -193,6 +193,30 @@ class HistoryRepository:
         ).fetchall()
         return tuple(_project_from_row(row) for row in rows)
 
+    def get_setting(self, key: str, default: str | None = None) -> str | None:
+        """Read a local preference without exposing SQLite rows to callers."""
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("key must not be empty")
+        row = self._connection.execute(
+            "SELECT value FROM settings WHERE key = ?", (key,)
+        ).fetchone()
+        return default if row is None else row["value"]
+
+    def set_setting(self, key: str, value: str) -> None:
+        """Persist a local preference atomically."""
+        if not isinstance(key, str) or not key.strip():
+            raise ValueError("key must not be empty")
+        if not isinstance(value, str):
+            raise ValueError("value must be a string")
+        with self._transaction() as connection:
+            connection.execute(
+                """
+                INSERT INTO settings(key, value) VALUES (?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+                """,
+                (key, value),
+            )
+
     def upsert_document(
         self,
         project_id: str,

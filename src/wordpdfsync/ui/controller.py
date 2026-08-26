@@ -85,6 +85,7 @@ class DesktopController:
         if scan_config.root_path.expanduser().resolve() != root:
             raise ValueError("scan configuration root does not match project root")
         result = self.scanner.scan(scan_config)
+        self.repository.set_setting("last_project_root", str(root))
         rows: list[DocumentRow] = []
         for association in result.associations:
             document_id: str | None = None

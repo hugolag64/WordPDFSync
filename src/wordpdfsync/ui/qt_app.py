@@ -92,6 +92,7 @@ def main() -> int:
             self.setWindowTitle("WordPdfSync")
             self.resize(1100, 680)
             self._build_ui()
+            self._restore_last_project()
 
         def _build_ui(self) -> None:
             root = QWidget()
@@ -179,6 +180,18 @@ def main() -> int:
             selected = QFileDialog.getExistingDirectory(self, "Choisir le dossier du projet")
             if selected:
                 self.root_input.setText(selected)
+
+        def _restore_last_project(self) -> None:
+            last_root = self.repository.get_setting("last_project_root")
+            if last_root is None:
+                return
+            root = Path(last_root)
+            if not root.is_dir():
+                self.summary.setText("Le dernier projet n’est plus accessible ; choisissez un autre dossier.")
+                self.root_input.setText(last_root)
+                return
+            self.root_input.setText(last_root)
+            self._scan()
 
         def _scan(self) -> None:
             root = Path(self.root_input.text().strip())
