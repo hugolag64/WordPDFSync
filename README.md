@@ -22,6 +22,18 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e '.[dev]'
 ```
 
+Pour utiliser l’interface Windows, installer l’extra `windows-ui` :
+
+```powershell
+.\scripts\setup.ps1
+```
+
+Puis lancer :
+
+```powershell
+.\scripts\run.ps1
+```
+
 Vérifier l’installation :
 
 ```powershell
@@ -55,6 +67,10 @@ Une commande manuelle est disponible avec `wordpdfsync.cli sync`; elle retourne 
 ## Scan et associations
 
 Le scanner récursif recense les documents d’un projet et propose les associations Word/PDF sans modifier les fichiers. Les doublons et associations incertaines sont explicitement marqués `Ambiguous`. Voir [le guide du scanner](docs/project-scanner.md).
+
+## Interface Windows
+
+Une fenêtre PySide6 permet de choisir un projet, consulter les associations et déclencher une synchronisation sans bloquer l’interface. Voir [le guide de l’interface Windows](docs/windows-ui.md).
 
 ## Utilisation du moteur
 

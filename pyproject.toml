@@ -23,9 +23,14 @@ dev = [
 windows = [
     "pywin32>=306; platform_system == 'Windows'",
 ]
+windows-ui = [
+    "PySide6>=6.8,<7",
+    "pywin32>=306; platform_system == 'Windows'",
+]
 
 [project.scripts]
 wordpdfsync = "wordpdfsync.cli:main"
+wordpdfsync-gui = "wordpdfsync.ui.qt_app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

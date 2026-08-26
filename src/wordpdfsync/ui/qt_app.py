@@ -1,0 +1,225 @@
+"""Optional PySide6 desktop application for WordPdfSync."""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+import sys
+
+
+def application_data_dir() -> Path:
+    base = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+    return Path(base) / "WordPdfSync"
+
+
+def main() -> int:
+    try:
+        from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
+        from PySide6.QtGui import QFont
+        from PySide6.QtWidgets import (
+            QApplication,
+            QFileDialog,
+            QHBoxLayout,
+            QHeaderView,
+            QLabel,
+            QLineEdit,
+            QMainWindow,
+            QMessageBox,
+            QPushButton,
+            QTableWidget,
+            QTableWidgetItem,
+            QVBoxLayout,
+            QWidget,
+        )
+    except ImportError:
+        print(
+            "PySide6 est requis pour l’interface. Installez : "
+            "python -m pip install -e \".[windows-ui]\"",
+            file=sys.stderr,
+        )
+        return 1
+
+    from wordpdfsync.storage import HistoryRepository
+    from wordpdfsync.sync import SyncOutcome, SyncService
+    from wordpdfsync.ui.controller import DesktopController
+    from wordpdfsync.word import ComWordExporter
+
+    class WorkerSignals(QObject):
+        finished = Signal(object)
+        failed = Signal(str)
+
+    class SyncWorker(QRunnable):
+        def __init__(self, controller: DesktopController, index: int) -> None:
+            super().__init__()
+            self.controller = controller
+            self.index = index
+            self.signals = WorkerSignals()
+
+        def run(self) -> None:
+            try:
+                self.signals.finished.emit(self.controller.sync_row(self.index))
+            except Exception as error:  # pragma: no cover - executed by Qt thread
+                self.signals.failed.emit(str(error))
+
+    class MainWindow(QMainWindow):
+        def __init__(self, controller: DesktopController, repository: HistoryRepository) -> None:
+            super().__init__()
+            self.controller = controller
+            self.repository = repository
+            self._workers: set[SyncWorker] = set()
+            self.setWindowTitle("WordPdfSync")
+            self.resize(1100, 680)
+            self._build_ui()
+
+        def _build_ui(self) -> None:
+            root = QWidget()
+            self.setCentralWidget(root)
+            layout = QVBoxLayout(root)
+            layout.setContentsMargins(28, 24, 28, 24)
+            layout.setSpacing(16)
+
+            title = QLabel("WordPdfSync")
+            title.setFont(QFont("Segoe UI", 22, QFont.Weight.DemiBold))
+            subtitle = QLabel("Conservez vos annotations PDF pendant vos modifications Word.")
+            subtitle.setObjectName("subtitle")
+            layout.addWidget(title)
+            layout.addWidget(subtitle)
+
+            toolbar = QHBoxLayout()
+            self.root_input = QLineEdit()
+            self.root_input.setPlaceholderText("Dossier de projet, par exemple G:\\Mon Drive\\Médecine")
+            self.root_input.setAccessibleName("Dossier du projet")
+            choose = QPushButton("Choisir…")
+            choose.clicked.connect(self._choose_root)
+            scan = QPushButton("Analyser")
+            scan.setObjectName("primary")
+            scan.clicked.connect(self._scan)
+            self.pause = QPushButton("Mettre en pause")
+            self.pause.setCheckable(True)
+            self.pause.clicked.connect(self._toggle_pause)
+            toolbar.addWidget(self.root_input, 1)
+            toolbar.addWidget(choose)
+            toolbar.addWidget(scan)
+            toolbar.addWidget(self.pause)
+            layout.addLayout(toolbar)
+
+            self.summary = QLabel("Choisissez un dossier pour commencer.")
+            self.summary.setObjectName("summary")
+            layout.addWidget(self.summary)
+
+            self.table = QTableWidget(0, 5)
+            self.table.setHorizontalHeaderLabels(["État", "Document Word", "PDF associé", "Candidats", "Identifiant"])
+            self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+            self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+            self.table.setAlternatingRowColors(True)
+            self.table.horizontalHeader().setStretchLastSection(True)
+            self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+            self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+            self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+            layout.addWidget(self.table, 1)
+
+            actions = QHBoxLayout()
+            self.sync_button = QPushButton("Mettre à jour la sélection")
+            self.sync_button.setObjectName("primary")
+            self.sync_button.clicked.connect(self._sync_selected)
+            actions.addWidget(self.sync_button)
+            actions.addStretch(1)
+            layout.addLayout(actions)
+            self.setStyleSheet(
+                """
+                QWidget { background: #f5f7fb; color: #172033; font-family: 'Segoe UI'; font-size: 10pt; }
+                QLabel#subtitle { color: #5b6578; }
+                QLabel#summary { background: #e9eef7; border-radius: 8px; padding: 10px; color: #34405a; }
+                QLineEdit, QTableWidget { background: white; border: 1px solid #cbd3e1; border-radius: 6px; padding: 6px; }
+                QPushButton { background: white; border: 1px solid #b7c1d3; border-radius: 6px; padding: 8px 14px; }
+                QPushButton:hover { border-color: #3b6eea; }
+                QPushButton#primary { background: #2858d6; color: white; border-color: #2858d6; font-weight: 600; }
+                QPushButton#primary:hover { background: #1f48b7; }
+                QHeaderView::section { background: #e9eef7; padding: 8px; border: 0; font-weight: 600; }
+                """
+            )
+
+        def _choose_root(self) -> None:
+            selected = QFileDialog.getExistingDirectory(self, "Choisir le dossier du projet")
+            if selected:
+                self.root_input.setText(selected)
+
+        def _scan(self) -> None:
+            root = Path(self.root_input.text().strip())
+            if not root.is_dir():
+                QMessageBox.warning(self, "Dossier invalide", "Choisissez un dossier de projet existant.")
+                return
+            try:
+                view = self.controller.scan_project(root.name or "Projet", root)
+            except Exception as error:
+                QMessageBox.critical(self, "Analyse impossible", str(error))
+                return
+            self.table.setRowCount(0)
+            for index, row in enumerate(view.rows):
+                self.table.insertRow(index)
+                self.table.setItem(index, 0, QTableWidgetItem(row.association.status.value))
+                self.table.setItem(index, 1, QTableWidgetItem(str(row.word_path)))
+                self.table.setItem(index, 2, QTableWidgetItem(str(row.pdf_path or "—")))
+                self.table.setItem(index, 3, QTableWidgetItem(str(len(row.association.candidates))))
+                self.table.setItem(index, 4, QTableWidgetItem(row.pair_id or "À associer"))
+            counts = {status: 0 for status in ("Certain", "Ambiguous", "Missing")}
+            for row in view.rows:
+                counts[row.association.status.value] += 1
+            self.summary.setText(
+                f"{len(view.rows)} Word détectés · {counts['Certain']} associations sûres · "
+                f"{counts['Ambiguous']} à vérifier · {counts['Missing']} sans PDF"
+            )
+
+        def _toggle_pause(self, checked: bool) -> None:
+            self.controller.set_paused(checked)
+            self.pause.setText("Reprendre" if checked else "Mettre en pause")
+
+        def _sync_selected(self) -> None:
+            row = self.table.currentRow()
+            if row < 0:
+                QMessageBox.information(self, "Aucun document", "Sélectionnez un document Word.")
+                return
+            self.sync_button.setEnabled(False)
+            worker = SyncWorker(self.controller, row)
+            self._workers.add(worker)
+            worker.signals.finished.connect(lambda outcome, w=worker: self._sync_finished(w, outcome))
+            worker.signals.failed.connect(lambda error, w=worker: self._sync_failed(w, error))
+            QThreadPool.globalInstance().start(worker)
+
+        def _sync_finished(self, worker: SyncWorker, outcome: SyncOutcome) -> None:
+            self._workers.discard(worker)
+            self.sync_button.setEnabled(True)
+            self.summary.setText(f"Synchronisation : {outcome.status.value}")
+            if outcome.status.value in {"Conflict", "Failed"}:
+                QMessageBox.warning(self, "Synchronisation non appliquée", outcome.error or outcome.status.value)
+            elif outcome.status.value == "CompletedWithWarnings":
+                QMessageBox.information(self, "PDF mis à jour", "Le PDF est à jour, mais certaines annotations sont à vérifier.")
+            else:
+                QMessageBox.information(self, "PDF mis à jour", "Le PDF et ses annotations ont été mis à jour.")
+
+        def _sync_failed(self, worker: SyncWorker, error: str) -> None:
+            self._workers.discard(worker)
+            self.sync_button.setEnabled(True)
+            QMessageBox.critical(self, "Erreur", error)
+
+        def closeEvent(self, event) -> None:  # pragma: no cover - Qt callback
+            self.repository.close()
+            event.accept()
+
+    app = QApplication(sys.argv)
+    app.setApplicationName("WordPdfSync")
+    data_dir = application_data_dir()
+    data_dir.mkdir(parents=True, exist_ok=True)
+    repository = HistoryRepository(data_dir / "history.sqlite3")
+    service = SyncService(
+        repository,
+        ComWordExporter(),
+        data_dir / "backups",
+    )
+    window = MainWindow(DesktopController(repository, sync_service=service), repository)
+    window.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

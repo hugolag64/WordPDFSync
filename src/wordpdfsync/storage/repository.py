@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import os
 import sqlite3
+import threading
 from typing import Iterator
 from uuid import uuid4
 
@@ -95,6 +96,15 @@ def _pair_from_row(row: sqlite3.Row) -> WordPdfPairRecord:
     )
 
 
+def _project_from_row(row: sqlite3.Row) -> ProjectRecord:
+    return ProjectRecord(
+        project_id=row["project_id"],
+        name=row["name"],
+        root_path=Path(row["root_path"]),
+        created_at=row["created_at"],
+    )
+
+
 class HistoryRepository:
     """Persist synchronization metadata in a local SQLite database."""
 
@@ -103,7 +113,8 @@ class HistoryRepository:
         if not str(self.db_path).strip():
             raise ValueError("db_path must not be empty")
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._connection = sqlite3.connect(str(self.db_path))
+        self._lock = threading.RLock()
+        self._connection = sqlite3.connect(str(self.db_path), check_same_thread=False)
         self._connection.row_factory = sqlite3.Row
         migrate(self._connection)
 
@@ -114,7 +125,8 @@ class HistoryRepository:
         return self._connection
 
     def close(self) -> None:
-        self._connection.close()
+        with self._lock:
+            self._connection.close()
 
     def __enter__(self) -> HistoryRepository:
         return self
@@ -124,12 +136,13 @@ class HistoryRepository:
 
     @contextmanager
     def _transaction(self) -> Iterator[sqlite3.Connection]:
-        try:
-            yield self._connection
-            self._connection.commit()
-        except BaseException:
-            self._connection.rollback()
-            raise
+        with self._lock:
+            try:
+                yield self._connection
+                self._connection.commit()
+            except BaseException:
+                self._connection.rollback()
+                raise
 
     def create_project(self, name: str, root_path: Path | str) -> ProjectRecord:
         if not isinstance(name, str) or not name.strip():
@@ -145,6 +158,30 @@ class HistoryRepository:
                 (project.project_id, project.name, root_text, project.created_at),
             )
         return project
+
+    def get_project(self, project_id: str) -> ProjectRecord:
+        project_id = _required_id(project_id, "project_id")
+        row = self._connection.execute(
+            "SELECT * FROM projects WHERE project_id = ?", (project_id,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"unknown project: {project_id}")
+        return _project_from_row(row)
+
+    def get_project_by_root(self, root_path: Path | str) -> ProjectRecord:
+        root_text = _path_text(root_path, "root_path")
+        row = self._connection.execute(
+            "SELECT * FROM projects WHERE root_path = ?", (root_text,)
+        ).fetchone()
+        if row is None:
+            raise KeyError(f"unknown project root: {root_text}")
+        return _project_from_row(row)
+
+    def list_projects(self) -> tuple[ProjectRecord, ...]:
+        rows = self._connection.execute(
+            "SELECT * FROM projects ORDER BY created_at, project_id"
+        ).fetchall()
+        return tuple(_project_from_row(row) for row in rows)
 
     def upsert_document(
         self,

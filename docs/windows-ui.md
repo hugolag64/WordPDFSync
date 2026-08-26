@@ -1,0 +1,39 @@
+# Interface Windows
+
+WordPdfSync fournit une interface PySide6 optionnelle. La logique métier reste dans `DesktopController` et `SyncService`, afin que les tests et les futures entrées watcher ne dépendent pas de Qt.
+
+## Installation
+
+Depuis PowerShell :
+
+```powershell
+.\scripts\setup.ps1
+```
+
+Ou manuellement :
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e ".[dev,windows-ui]"
+```
+
+Lancer l’application avec :
+
+```powershell
+.\scripts\run.ps1
+```
+
+Les données applicatives sont conservées dans `%LOCALAPPDATA%\WordPdfSync` : historique SQLite et backups. Aucun contenu de cours n’est envoyé vers un service distant.
+
+## Fonctionnalités actuelles
+
+- sélection d’un dossier projet et scan récursif ;
+- affichage des associations sûres, ambiguës et absentes ;
+- pause/reprise des actions manuelles ;
+- synchronisation de la ligne sélectionnée dans un worker Qt ;
+- messages distincts pour succès, avertissement, conflit et échec.
+
+Une association `Ambiguous` ou `Missing` n’est pas synchronisée automatiquement. La validation manuelle des associations, la résolution détaillée d’annotations et la zone de notification seront ajoutées sur les prochains jalons.
+
+## Limite d’environnement
+
+PySide6 et pywin32 ne sont pas installés dans l’environnement de développement courant. Le module UI reste importable sans ces paquets et le lancement retourne une instruction d’installation lisible au lieu d’une traceback technique.
