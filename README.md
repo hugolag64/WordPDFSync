@@ -38,6 +38,10 @@ L’adaptateur Word ouvre le document en lecture seule, désactive les macros et
 
 Le composant refuse un fichier source instable, un PDF invalide ou une sortie déjà existante. Il ne modifie jamais le document Word. Voir [le guide Word COM](docs/word-com-export.md) pour le contrat Python, les codes d’erreur et les limites. Ce jalon ne lance pas encore le watcher et ne remplace pas le PDF courant.
 
+## Watcher et conflits
+
+Le watcher local détecte les modifications `.docx` par polling, ignore les fichiers temporaires Word et regroupe les sauvegardes rapprochées avec un debounce. Avant remplacement, `PdfConflictGuard` vérifie le SHA-256 du PDF courant et lève `ConflictError` si le fichier a changé. Voir [le guide watcher](docs/watcher-conflicts.md). Le déclenchement automatique du pipeline complet sera ajouté dans un service ultérieur.
+
 ## Utilisation du moteur
 
 Le CLI prend l’ancien PDF annoté et le nouveau PDF exporté depuis Word. Il écrit un nouveau PDF et un rapport séparé :
