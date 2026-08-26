@@ -36,7 +36,7 @@ def _annotation(page_number: int = 0) -> AnnotationSnapshot:
         page_number=page_number,
         rect=BBox(60, 100, 230, 115),
         quads=(
-            Quad((Point(60, 100), Point(230, 100), Point(230, 115), Point(60, 115))),
+            Quad((Point(60, 100), Point(230, 100), Point(60, 115), Point(230, 115))),
         ),
     )
 

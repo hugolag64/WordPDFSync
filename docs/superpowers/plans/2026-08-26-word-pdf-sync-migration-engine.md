@@ -318,6 +318,7 @@ git commit -m "feat: add explainable annotation matching"
 
 **Interfaces:**
 - `AnnotationWriter.write(base_pdf: bytes, results: tuple[AnnotationResult, ...]) -> bytes` returns a new PDF and writes only `Migrated` annotations.
+- Each `AnnotationResult` carries its `source: AnnotationSnapshot | None` so the writer can preserve source properties without hidden global state.
 - `AnnotationWriter` supports `Highlight`, `Underline`, `StrikeOut`, and simple `Text` comments.
 - `PdfValidator.validate(pdf_bytes: bytes, expected: tuple[AnnotationResult, ...]) -> ValidationReport` reopens the output, counts annotations by internal ID, checks critical fields and reports unsupported or unresolved results.
 

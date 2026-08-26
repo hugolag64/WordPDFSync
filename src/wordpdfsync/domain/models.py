@@ -146,4 +146,4 @@ class AnnotationResult:
     match: CandidateMatch | None = None
     candidates: tuple[CandidateMatch, ...] = ()
     explanation: str = ""
-
+    source: AnnotationSnapshot | None = None

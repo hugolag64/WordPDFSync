@@ -27,7 +27,7 @@ def test_anchor_contains_text_and_context_window():
             Quad(
                 (
                     Point(60, 100), Point(230, 100),
-                    Point(230, 115), Point(60, 115),
+                    Point(60, 115), Point(230, 115),
                 )
             ),
         ),

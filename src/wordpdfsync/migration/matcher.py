@@ -50,8 +50,8 @@ def _quad_for_words(words) -> tuple[Quad, ...]:
                 points=(
                     Point(bbox.x0, bbox.y0),
                     Point(bbox.x1, bbox.y0),
-                    Point(bbox.x1, bbox.y1),
                     Point(bbox.x0, bbox.y1),
+                    Point(bbox.x1, bbox.y1),
                 )
             )
         )
