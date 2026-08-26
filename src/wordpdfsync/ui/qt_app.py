@@ -152,6 +152,9 @@ def main() -> int:
             self.sync_button.setObjectName("primary")
             self.sync_button.clicked.connect(self._sync_selected)
             actions.addWidget(self.sync_button)
+            project_sync_button = QPushButton("Mettre à jour tout le projet")
+            project_sync_button.clicked.connect(self._sync_project)
+            actions.addWidget(project_sync_button)
             history_button = QPushButton("Historique et backups")
             history_button.clicked.connect(self._show_history)
             actions.addWidget(history_button)
@@ -253,6 +256,18 @@ def main() -> int:
                 QMessageBox.information(self, "Aucun document", "Sélectionnez un document Word.")
                 return
             self._start_sync(row)
+
+        def _sync_project(self) -> None:
+            row_indices = self.controller.syncable_row_indices()
+            if not row_indices:
+                QMessageBox.information(
+                    self,
+                    "Aucun document synchronisable",
+                    "Aucune association Word/PDF sûre n’est disponible.",
+                )
+                return
+            for row_index in row_indices:
+                self._start_sync(row_index)
 
         def _show_history(self) -> None:
             row_index = self.table.currentRow()

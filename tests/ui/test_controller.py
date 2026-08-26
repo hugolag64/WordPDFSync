@@ -73,3 +73,22 @@ def test_controller_does_not_sync_ambiguous_rows(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="association"):
         controller.sync_row(0)
     repository.close()
+
+
+def test_controller_project_sync_excludes_unresolved_rows(tmp_path: Path) -> None:
+    _touch(tmp_path / "Sure.docx")
+    _touch(tmp_path / "Sure.pdf")
+    _touch(tmp_path / "Ambigu.docx")
+    _touch(tmp_path / "A" / "Ambigu.pdf")
+    _touch(tmp_path / "B" / "Ambigu.pdf")
+    _touch(tmp_path / "SansPdf.docx")
+    repository = HistoryRepository(tmp_path / "history.sqlite3")
+    controller = DesktopController(repository, sync_service=FakeSyncService())
+
+    view = controller.scan_project("Project", tmp_path)
+
+    certain_index = next(
+        index for index, row in enumerate(view.rows) if row.word_path.name == "Sure.docx"
+    )
+    assert controller.syncable_row_indices() == (certain_index,)
+    repository.close()

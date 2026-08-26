@@ -119,6 +119,18 @@ class DesktopController:
                 return index
         return None
 
+    def syncable_row_indices(self) -> tuple[int, ...]:
+        """Return rows safe for a project-wide manual synchronization."""
+        if self._current_view is None:
+            return ()
+        return tuple(
+            index
+            for index, row in enumerate(self._current_view.rows)
+            if row.association.status is AssociationStatus.CERTAIN
+            and row.pair_id is not None
+            and row.pdf_path is not None
+        )
+
     def sync_row(self, index: int) -> SyncOutcome:
         if self.paused:
             raise RuntimeError("synchronization is paused")
