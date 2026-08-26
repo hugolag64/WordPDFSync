@@ -30,9 +30,11 @@ Les données applicatives sont conservées dans `%LOCALAPPDATA%\WordPdfSync` : h
 - affichage des associations sûres, ambiguës et absentes ;
 - pause/reprise des actions manuelles ;
 - synchronisation de la ligne sélectionnée dans un worker Qt ;
-- messages distincts pour succès, avertissement, conflit et échec.
+- messages distincts pour succès, avertissement, conflit et échec ;
+- zone de notification Windows avec ouverture, pause/reprise et sortie ;
+- activation explicite du démarrage avec Windows via la clé utilisateur `Run`.
 
-Une association `Ambiguous` ou `Missing` n’est pas synchronisée automatiquement. La validation manuelle des associations, la résolution détaillée d’annotations et la zone de notification seront ajoutées sur les prochains jalons.
+Une association `Ambiguous` ou `Missing` n’est pas synchronisée automatiquement. La validation manuelle des associations et la résolution détaillée d’annotations seront ajoutées sur les prochains jalons. Fermer la fenêtre la masque dans la zone de notification lorsqu’elle est disponible ; utiliser `Quitter` dans le menu du tray pour arrêter complètement l’application.
 
 ## Limite d’environnement
 

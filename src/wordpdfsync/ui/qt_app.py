@@ -15,7 +15,7 @@ def application_data_dir() -> Path:
 def main() -> int:
     try:
         from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
-        from PySide6.QtGui import QFont
+        from PySide6.QtGui import QAction, QFont
         from PySide6.QtWidgets import (
             QApplication,
             QFileDialog,
@@ -24,8 +24,11 @@ def main() -> int:
             QLabel,
             QLineEdit,
             QMainWindow,
+            QMenu,
             QMessageBox,
             QPushButton,
+            QStyle,
+            QSystemTrayIcon,
             QTableWidget,
             QTableWidgetItem,
             QVBoxLayout,
@@ -42,6 +45,7 @@ def main() -> int:
     from wordpdfsync.storage import HistoryRepository
     from wordpdfsync.sync import SyncOutcome, SyncService
     from wordpdfsync.ui.controller import DesktopController
+    from wordpdfsync.ui.startup import set_startup_enabled, startup_enabled
     from wordpdfsync.word import ComWordExporter
 
     class WorkerSignals(QObject):
@@ -62,10 +66,17 @@ def main() -> int:
                 self.signals.failed.emit(str(error))
 
     class MainWindow(QMainWindow):
-        def __init__(self, controller: DesktopController, repository: HistoryRepository) -> None:
+        def __init__(
+            self,
+            controller: DesktopController,
+            repository: HistoryRepository,
+            keep_in_tray: bool,
+        ) -> None:
             super().__init__()
             self.controller = controller
             self.repository = repository
+            self.keep_in_tray = keep_in_tray
+            self.quit_requested = False
             self._workers: set[SyncWorker] = set()
             self.setWindowTitle("WordPdfSync")
             self.resize(1100, 680)
@@ -203,11 +214,16 @@ def main() -> int:
             QMessageBox.critical(self, "Erreur", error)
 
         def closeEvent(self, event) -> None:  # pragma: no cover - Qt callback
-            self.repository.close()
-            event.accept()
+            if self.keep_in_tray and not self.quit_requested:
+                self.hide()
+                event.ignore()
+            else:
+                event.accept()
 
     app = QApplication(sys.argv)
     app.setApplicationName("WordPdfSync")
+    tray_available = QSystemTrayIcon.isSystemTrayAvailable()
+    app.setQuitOnLastWindowClosed(not tray_available)
     data_dir = application_data_dir()
     data_dir.mkdir(parents=True, exist_ok=True)
     repository = HistoryRepository(data_dir / "history.sqlite3")
@@ -216,7 +232,58 @@ def main() -> int:
         ComWordExporter(),
         data_dir / "backups",
     )
-    window = MainWindow(DesktopController(repository, sync_service=service), repository)
+    window = MainWindow(
+        DesktopController(repository, sync_service=service),
+        repository,
+        keep_in_tray=tray_available,
+    )
+
+    tray = None
+    if tray_available:
+        tray = QSystemTrayIcon(window)
+        tray.setIcon(app.style().standardIcon(QStyle.StandardPixmap.SP_ComputerIcon))
+        tray.setToolTip("WordPdfSync")
+        menu = QMenu()
+        show_action = QAction("Ouvrir WordPdfSync", menu)
+        show_action.triggered.connect(window.show)
+        menu.addAction(show_action)
+        pause_action = QAction("Mettre en pause", menu)
+        pause_action.setCheckable(True)
+        pause_action.toggled.connect(window.controller.set_paused)
+        pause_action.toggled.connect(
+            lambda paused: window.pause.setText("Reprendre" if paused else "Mettre en pause")
+        )
+        menu.addAction(pause_action)
+        menu.addSeparator()
+        startup_action = QAction("Démarrer avec Windows", menu)
+        startup_action.setCheckable(True)
+        startup_action.setChecked(startup_enabled())
+
+        def toggle_startup(enabled: bool) -> None:
+            try:
+                set_startup_enabled(enabled)
+            except Exception as error:
+                startup_action.blockSignals(True)
+                startup_action.setChecked(not enabled)
+                startup_action.blockSignals(False)
+                QMessageBox.warning(window, "Démarrage Windows", str(error))
+
+        startup_action.toggled.connect(toggle_startup)
+        menu.addAction(startup_action)
+        menu.addSeparator()
+        quit_action = QAction("Quitter", menu)
+
+        def quit_application() -> None:
+            window.quit_requested = True
+            app.quit()
+
+        quit_action.triggered.connect(quit_application)
+        menu.addAction(quit_action)
+        tray.setContextMenu(menu)
+        tray.activated.connect(lambda reason: window.show() if reason == QSystemTrayIcon.ActivationReason.Trigger else None)
+        tray.show()
+
+    app.aboutToQuit.connect(repository.close)
     window.show()
     return app.exec()
 
