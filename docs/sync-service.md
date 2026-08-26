@@ -41,4 +41,20 @@ with HistoryRepository(Path("history.sqlite3")) as history:
 
 `Completed` indique une migration complète. `CompletedWithWarnings` signifie que le PDF a été remplacé mais qu’une ou plusieurs annotations restent à vérifier. `Conflict` conserve le fichier externe et `Failed` laisse le PDF courant intact.
 
+## Déclenchement manuel
+
+Une commande CLI appelle le même service :
+
+```powershell
+.\.venv\Scripts\python.exe -m wordpdfsync.cli sync `
+  --database "$env:LOCALAPPDATA\WordPdfSync\history.sqlite3" `
+  --project-id "..." `
+  --pair-id "..." `
+  --word "C:\Cours\Cardiologie.docx" `
+  --pdf "C:\Cours\Cardiologie.pdf" `
+  --backup-dir "C:\Cours\.pdfsync\backups"
+```
+
+Le résultat JSON est conçu pour être affiché tel quel par l’interface. Les codes retour sont `0` pour `Completed`, `2` pour `CompletedWithWarnings`, `3` pour `Conflict` et `1` pour `Failed`.
+
 Les tests utilisent un exporteur simulé : aucune installation de Word n’est nécessaire pour valider le workflow. L’export Word réel reste soumis à la présence de Word Desktop et de l’extra `windows`.

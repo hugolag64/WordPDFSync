@@ -27,3 +27,20 @@ def test_warning_and_failure_are_not_successful() -> None:
     assert not SyncOutcome(SyncRunStatus.COMPLETED_WITH_WARNINGS, request).successful
     assert not SyncOutcome(SyncRunStatus.CONFLICT, request).successful
     assert not SyncOutcome(SyncRunStatus.FAILED, request, error="échec").successful
+
+
+def test_outcome_serialization_is_small_and_machine_readable() -> None:
+    request = SyncRequest("project", "pair", Path("cours.docx"), Path("cours.pdf"))
+    payload = SyncOutcome(SyncRunStatus.FAILED, request, error="échec").to_dict()
+
+    assert payload == {
+        "status": "Failed",
+        "project_id": "project",
+        "pair_id": "pair",
+        "word_path": "cours.docx",
+        "pdf_path": "cours.pdf",
+        "run_id": None,
+        "error": "échec",
+        "report": None,
+        "replacement": None,
+    }

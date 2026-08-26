@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 import sys
 
 from .migration.engine import MigrationEngine
+from .storage import HistoryRepository, SyncRunStatus
+from .sync import SyncRequest, SyncService
+from .word import ComWordExporter
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -17,11 +21,45 @@ def _parser() -> argparse.ArgumentParser:
     migrate.add_argument("new_pdf", type=Path)
     migrate.add_argument("--output", type=Path, required=True)
     migrate.add_argument("--report", type=Path, required=True)
+    sync = subparsers.add_parser("sync", help="Mettre à jour une paire Word/PDF associée")
+    sync.add_argument("--database", type=Path, required=True)
+    sync.add_argument("--project-id", required=True)
+    sync.add_argument("--pair-id", required=True)
+    sync.add_argument("--word", type=Path, required=True)
+    sync.add_argument("--pdf", type=Path, required=True)
+    sync.add_argument("--backup-dir", type=Path, required=True)
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    if args.command == "sync":
+        try:
+            with HistoryRepository(args.database) as history:
+                outcome = SyncService(
+                    history,
+                    ComWordExporter(),
+                    args.backup_dir,
+                ).synchronize(
+                    SyncRequest(
+                        project_id=args.project_id,
+                        pair_id=args.pair_id,
+                        word_path=args.word,
+                        pdf_path=args.pdf,
+                    )
+                )
+        except OSError as error:
+            print(f"Erreur de fichier : {error}", file=sys.stderr)
+            return 1
+        print(json.dumps(outcome.to_dict(), ensure_ascii=False, indent=2, sort_keys=True))
+        if outcome.status is SyncRunStatus.COMPLETED:
+            return 0
+        if outcome.status is SyncRunStatus.COMPLETED_WITH_WARNINGS:
+            return 2
+        if outcome.status is SyncRunStatus.CONFLICT:
+            return 3
+        return 1
+
     old_pdf = args.old_pdf.resolve()
     output = args.output.resolve()
     if old_pdf == output:

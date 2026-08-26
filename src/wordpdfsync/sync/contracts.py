@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 from wordpdfsync.migration.report import MigrationReport
 from wordpdfsync.safety.transactions import TransactionResult
@@ -36,3 +37,28 @@ class SyncOutcome:
     @property
     def successful(self) -> bool:
         return self.status is SyncRunStatus.COMPLETED
+
+    def to_dict(self) -> dict[str, Any]:
+        replacement = None
+        if self.replacement is not None:
+            replacement = {
+                "status": self.replacement.status,
+                "current_path": self.replacement.current_path,
+                "candidate_path": self.replacement.candidate_path,
+                "backup_path": self.replacement.backup_path,
+                "old_hash": self.replacement.old_hash,
+                "new_hash": self.replacement.new_hash,
+                "backup_hash": self.replacement.backup_hash,
+                "error": self.replacement.error,
+            }
+        return {
+            "status": self.status.value,
+            "project_id": self.request.project_id,
+            "pair_id": self.request.pair_id,
+            "word_path": str(self.request.word_path),
+            "pdf_path": str(self.request.pdf_path),
+            "run_id": self.run_id,
+            "error": self.error,
+            "report": None if self.report is None else self.report.to_dict(),
+            "replacement": replacement,
+        }
