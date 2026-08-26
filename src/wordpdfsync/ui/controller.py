@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol
 
@@ -91,6 +91,10 @@ class DesktopController:
     def set_paused(self, paused: bool) -> None:
         self.paused = paused
 
+    @property
+    def current_view(self) -> ProjectView | None:
+        return self._current_view
+
     def row_index_for_word(self, word_path: Path) -> int | None:
         if self._current_view is None:
             return None
@@ -119,6 +123,41 @@ class DesktopController:
             pdf_path=row.pdf_path,
         )
         return self.sync_service.synchronize(request)
+
+    def resolve_row(self, index: int, candidate_index: int) -> ProjectView:
+        if self._current_view is None:
+            raise RuntimeError("scan a project before resolving an association")
+        if index < 0 or index >= len(self._current_view.rows):
+            raise IndexError("document row is out of range")
+        row = self._current_view.rows[index]
+        if row.association.status is not AssociationStatus.AMBIGUOUS:
+            raise ValueError("only ambiguous associations can be resolved")
+        if candidate_index < 0 or candidate_index >= len(row.association.candidates):
+            raise IndexError("association candidate is out of range")
+        candidate = row.association.candidates[candidate_index]
+        if not candidate.pdf_path.is_file():
+            raise ValueError("selected PDF no longer exists")
+        document = self.repository.upsert_document(
+            self._current_view.project.project_id,
+            row.word_path,
+            candidate.pdf_path,
+        )
+        pair = self.repository.upsert_pair(
+            self._current_view.project.project_id,
+            document.document_id,
+        )
+        association = replace(
+            row.association,
+            status=AssociationStatus.CERTAIN,
+            selected_pdf=candidate.pdf_path,
+        )
+        rows = list(self._current_view.rows)
+        rows[index] = DocumentRow(association, document.document_id, pair.pair_id)
+        associations = list(self._current_view.result.associations)
+        associations[index] = association
+        result = replace(self._current_view.result, associations=tuple(associations))
+        self._current_view = replace(self._current_view, result=result, rows=tuple(rows))
+        return self._current_view
 
     def _get_or_create_project(self, name: str, root: Path) -> ProjectRecord:
         try:

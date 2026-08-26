@@ -70,7 +70,7 @@ Le scanner récursif recense les documents d’un projet et propose les associat
 
 ## Interface Windows
 
-Une fenêtre PySide6 permet de choisir un projet, consulter les associations et déclencher une synchronisation sans bloquer l’interface. La zone de notification permet la pause/reprise et l’activation explicite du démarrage Windows ; la surveillance automatique détecte les sauvegardes Word après debounce. Voir [le guide de l’interface Windows](docs/windows-ui.md).
+Une fenêtre PySide6 permet de choisir un projet, consulter les associations, résoudre les candidats ambigus et déclencher une synchronisation sans bloquer l’interface. La zone de notification permet la pause/reprise et l’activation explicite du démarrage Windows ; la surveillance automatique détecte les sauvegardes Word après debounce. Voir [le guide de l’interface Windows](docs/windows-ui.md).
 
 ## Build portable et installateur
 

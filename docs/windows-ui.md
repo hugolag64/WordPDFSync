@@ -35,8 +35,9 @@ Les données applicatives sont conservées dans `%LOCALAPPDATA%\WordPdfSync` : h
 - activation explicite du démarrage avec Windows via la clé utilisateur `Run`.
 - activation d’une surveillance automatique avec polling et debounce de 2 secondes ;
 - synchronisation automatique exécutée hors du thread graphique.
+- résolution explicite d’une association ambiguë avec mémorisation SQLite.
 
-Une association `Ambiguous` ou `Missing` n’est pas synchronisée automatiquement. Un nouveau fichier Word nécessite un scan explicite avant d’être surveillé ; cela évite toute association implicite. La validation manuelle des associations et la résolution détaillée d’annotations seront ajoutées sur les prochains jalons. Fermer la fenêtre la masque dans la zone de notification lorsqu’elle est disponible ; utiliser `Quitter` dans le menu du tray pour arrêter complètement l’application.
+Une association `Ambiguous` ou `Missing` n’est pas synchronisée automatiquement. Sélectionnez une ligne ambiguë puis `Associer un candidat` pour mémoriser le choix. Un nouveau fichier Word nécessite un scan explicite avant d’être surveillé ; cela évite toute association implicite. La résolution détaillée d’annotations sera ajoutée sur un prochain jalon. Fermer la fenêtre la masque dans la zone de notification lorsqu’elle est disponible ; utiliser `Quitter` dans le menu du tray pour arrêter complètement l’application.
 
 ## Limite d’environnement
 

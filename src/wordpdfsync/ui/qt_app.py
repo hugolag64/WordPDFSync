@@ -22,6 +22,7 @@ def main() -> int:
             QCheckBox,
             QHBoxLayout,
             QHeaderView,
+            QInputDialog,
             QLabel,
             QLineEdit,
             QMainWindow,
@@ -147,6 +148,9 @@ def main() -> int:
             self.sync_button.setObjectName("primary")
             self.sync_button.clicked.connect(self._sync_selected)
             actions.addWidget(self.sync_button)
+            resolve_button = QPushButton("Associer un candidat")
+            resolve_button.clicked.connect(self._resolve_selected)
+            actions.addWidget(resolve_button)
             actions.addStretch(1)
             layout.addLayout(actions)
             self.setStyleSheet(
@@ -227,6 +231,42 @@ def main() -> int:
                 QMessageBox.information(self, "Aucun document", "Sélectionnez un document Word.")
                 return
             self._start_sync(row)
+
+        def _resolve_selected(self) -> None:
+            row_index = self.table.currentRow()
+            view = self.controller.current_view
+            if row_index < 0 or view is None:
+                QMessageBox.information(self, "Aucun document", "Sélectionnez un document Word.")
+                return
+            association = view.rows[row_index].association
+            if association.status.value != "Ambiguous":
+                QMessageBox.information(
+                    self,
+                    "Association déjà déterminée",
+                    "Cette ligne ne contient pas plusieurs candidats à départager.",
+                )
+                return
+            choices = [str(candidate.pdf_path) for candidate in association.candidates]
+            selected, accepted = QInputDialog.getItem(
+                self,
+                "Choisir le PDF associé",
+                "Candidats :",
+                choices,
+                0,
+                False,
+            )
+            if not accepted:
+                return
+            try:
+                updated = self.controller.resolve_row(row_index, choices.index(selected))
+            except Exception as error:
+                QMessageBox.critical(self, "Association impossible", str(error))
+                return
+            resolved = updated.rows[row_index]
+            self.table.item(row_index, 0).setText(resolved.association.status.value)
+            self.table.item(row_index, 2).setText(str(resolved.pdf_path or "—"))
+            self.table.item(row_index, 4).setText(resolved.pair_id or "À associer")
+            self.summary.setText("Association mémorisée ; le document est maintenant synchronisable.")
 
         def _start_sync(self, row: int, automatic: bool = False) -> None:
             if row in self._active_rows:
